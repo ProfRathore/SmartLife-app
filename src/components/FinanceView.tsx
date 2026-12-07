@@ -217,7 +217,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <button
             type="button"
             onClick={() => setShowTxForm((v) => !v)}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             {showTxForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             <span>{showTxForm ? 'Close' : 'Log Transaction'}</span>
@@ -226,23 +226,32 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Net Balances</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="sl-surface border rounded-xl sl-card-pad">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Net Balances</div>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--sl-chart-1)' }} />
+          </div>
           <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {formatCurrency(netWorthCents, preferences.currency)}
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{accounts.length} active accounts</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">This Month Income</div>
+        <div className="sl-surface border rounded-xl sl-card-pad">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">This Month Income</div>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--sl-chart-4)' }} />
+          </div>
           <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
             +{formatCurrency(monthIncomeCents, preferences.currency)}
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Recorded inflows</div>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">This Month Expenses</div>
+        <div className="sl-surface border rounded-xl sl-card-pad">
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">This Month Expenses</div>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--sl-chart-2)' }} />
+          </div>
           <div className="mt-2 text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             -{formatCurrency(monthExpenseCents, preferences.currency)}
           </div>

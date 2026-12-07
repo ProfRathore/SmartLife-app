@@ -87,3 +87,6 @@ All endpoints are mounted under `/api`. Protected routes require an `Authorizati
 | `DELETE` | `/api/notifications/clear-read` | Bearer | Delete all read notifications |
 | `PATCH` | `/api/settings/profile` | Bearer | Update user full name and role title |
 | `PATCH` | `/api/settings/preferences` | Bearer | Update theme, currency, timezone, language, and notification flags |
+| `GET` | `/api/focus-sessions` | Bearer | List persisted Pomodoro focus sprints |
+| `POST` | `/api/focus-sessions` | Bearer | Persist focus sprint and append activity log entry atomically |
+| `GET` | `/api/activity-logs` | Bearer | List chronological user activity history |

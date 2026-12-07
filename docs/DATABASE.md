@@ -24,6 +24,8 @@ SmartLife persists application state in SQLite (`data/smartlife.db`) via Node 22
 | `ai_messages` | `id` | `ai_conversations(id)`, `users(id)` | `role`, `content`, `action_type` |
 | `notifications` | `id` | `users(id)` | `title`, `body`, `category`, `read` |
 | `smart_links` | `id` | `users(id)` | `title`, `url`, `category`, `pinned`, `clicks` |
+| `focus_sessions` | `id` | `users(id)`, `tasks(id)` | `label`, `duration_minutes`, `completed_at` |
+| `activity_logs` | `id` | `users(id)` | `action`, `entity_type`, `summary`, `created_at` |
 
 ## Integer-Cent Financial Accounting
 

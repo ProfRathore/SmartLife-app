@@ -1,0 +1,1 @@
+# SmartLife Django Backend Package

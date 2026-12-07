@@ -30,7 +30,7 @@ interface DashboardViewProps {
   onAskAiDailyPlan: () => void;
   onOpenBloopers: () => void;
   onOpenLink: (linkId: string) => void;
-  onFocusComplete: (msg: string) => void;
+  onFocusComplete: (label: string, durationMinutes: number, taskId: string | null) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -91,11 +91,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={onAskAiDailyPlan}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             <span>Generate Daily Plan</span>
@@ -103,7 +103,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('tasks')}
-            className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-200 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg border sl-surface hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-200 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>New Task</span>
@@ -111,18 +111,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 4-Column KPI Strip */}
+      {/* 4-Column Chromatic KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.02 }}
           whileHover={{ y: -2 }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 transition-shadow hover:shadow-md hover:shadow-slate-900/5"
+          className="sl-surface border rounded-xl sl-card-pad transition-shadow hover:shadow-md hover:shadow-slate-900/5"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Task Completion</span>
-            <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--sl-chart-1) 14%, transparent)', color: 'var(--sl-chart-1)' }}
+            >
+              <CheckSquare className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
@@ -137,7 +142,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               initial={{ width: 0 }}
               animate={{ width: `${completionPct}%` }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="h-full bg-blue-600 dark:bg-blue-500 rounded-full"
+              className="h-full rounded-full"
+              style={{ backgroundColor: 'var(--sl-chart-1)' }}
             />
           </div>
         </motion.div>
@@ -147,11 +153,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.06 }}
           whileHover={{ y: -2 }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 transition-shadow hover:shadow-md hover:shadow-slate-900/5"
+          className="sl-surface border rounded-xl sl-card-pad transition-shadow hover:shadow-md hover:shadow-slate-900/5"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Upcoming Events</span>
-            <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--sl-chart-2) 14%, transparent)', color: 'var(--sl-chart-2)' }}
+            >
+              <Calendar className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
@@ -164,7 +175,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('calendar')}
-            className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            className="mt-3 text-xs font-medium sl-accent-text hover:underline inline-flex items-center gap-1"
           >
             <span>Open calendar</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -176,11 +187,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.1 }}
           whileHover={{ y: -2 }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 transition-shadow hover:shadow-md hover:shadow-slate-900/5"
+          className="sl-surface border rounded-xl sl-card-pad transition-shadow hover:shadow-md hover:shadow-slate-900/5"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Monthly Spend</span>
-            <Wallet className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--sl-chart-3) 14%, transparent)', color: 'var(--sl-chart-3)' }}
+            >
+              <Wallet className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
@@ -193,7 +209,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('finance')}
-            className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            className="mt-3 text-xs font-medium sl-accent-text hover:underline inline-flex items-center gap-1"
           >
             <span>Inspect ledger</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -205,11 +221,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.14 }}
           whileHover={{ y: -2 }}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 transition-shadow hover:shadow-md hover:shadow-slate-900/5"
+          className="sl-surface border rounded-xl sl-card-pad transition-shadow hover:shadow-md hover:shadow-slate-900/5"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Habit Streaks</span>
-            <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--sl-chart-4) 14%, transparent)', color: 'var(--sl-chart-4)' }}
+            >
+              <Flame className="w-4 h-4" />
+            </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
@@ -222,7 +243,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('habits')}
-            className="mt-3 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            className="mt-3 text-xs font-medium sl-accent-text hover:underline inline-flex items-center gap-1"
           >
             <span>Check in habits</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -242,13 +263,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            <Bookmark className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Bookmark className="w-4 h-4 sl-accent-text" />
             <span>Quick Links & Pinned Resources</span>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('links')}
-            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            className="text-xs font-medium sl-accent-text hover:underline inline-flex items-center gap-1"
           >
             <span>All links ({links.length})</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -279,14 +300,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: idx * 0.04 }}
                 whileHover={{ y: -2 }}
-                className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-xl p-4 flex items-center justify-between gap-3 transition-all hover:shadow-md hover:shadow-blue-600/5"
+                className="group sl-surface border hover:border-[var(--sl-accent-border)] rounded-xl p-4 flex items-center justify-between gap-3 transition-all hover:shadow-md hover:shadow-slate-900/5"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center justify-center shrink-0 transition-colors">
+                  <div
+                    className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                    style={{
+                      backgroundColor: `color-mix(in srgb, var(--sl-chart-${(idx % 4) + 1}) 14%, transparent)`,
+                      color: `var(--sl-chart-${(idx % 4) + 1})`,
+                    }}
+                  >
                     <Globe className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate group-hover:text-[var(--sl-accent-text)] transition-colors">
                       {link.title}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
@@ -294,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                   </div>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--sl-accent-text)] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </motion.a>
             );
           })}
@@ -304,13 +331,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Content Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Priority Tasks */}
-        <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+        <section className="lg:col-span-7 sl-surface border rounded-xl sl-card-pad">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Priority Tasks</h2>
             <button
               type="button"
               onClick={() => onNavigate('tasks')}
-              className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              className="text-xs font-medium sl-accent-text hover:underline"
             >
               View all ({activeTasks.length})
             </button>
@@ -322,7 +349,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('tasks')}
-                className="mt-3 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium"
+                className="mt-3 px-4 py-2 rounded-lg sl-btn-primary text-xs font-medium"
               >
                 Create Task
               </button>
@@ -364,13 +391,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Upcoming Schedule & Quick Habits */}
         <div className="lg:col-span-5 space-y-6">
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+          <section className="sl-surface border rounded-xl sl-card-pad">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Upcoming Schedule</h2>
               <button
                 type="button"
                 onClick={() => onNavigate('calendar')}
-                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-xs font-medium sl-accent-text hover:underline"
               >
                 Calendar
               </button>
@@ -397,13 +424,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </section>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+          <section className="sl-surface border rounded-xl sl-card-pad">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Today’s Habits</h2>
               <button
                 type="button"
                 onClick={() => onNavigate('habits')}
-                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-xs font-medium sl-accent-text hover:underline"
               >
                 Manage
               </button>

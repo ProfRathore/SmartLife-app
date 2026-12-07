@@ -13,7 +13,9 @@ import {
   Flame,
   Home,
   Menu,
+  Monitor,
   Moon,
+  Palette,
   RefreshCw,
   Search,
   Settings,
@@ -22,6 +24,13 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  COLOR_PALETTES,
+  DENSITY_OPTIONS,
+  LAYOUT_WIDTH_OPTIONS,
+  UI_SCALE_OPTIONS,
+  containerMaxWidthClass,
+} from './utils/appearance';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BlooperReelModal, type BlooperItem } from './components/BlooperReel';
@@ -44,9 +53,11 @@ import {
   setAuthToken,
 } from './services/api';
 import type {
+  ActivityLogItem,
   AIConversation,
   CalendarEvent,
   FinanceAccount,
+  FocusSessionRecord,
   HabitItem,
   NoteItem,
   OfflineMutation,
@@ -87,6 +98,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => readTabFromHash());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [displayOpen, setDisplayOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
 
   const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine);
@@ -105,11 +117,20 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Sync theme with <html> class
+  // Sync theme, chromatic palette, density, and scale with <html>
   useEffect(() => {
-    const isDark = snapshot?.preferences.theme === 'dark';
-    document.documentElement.classList.toggle('dark', Boolean(isDark));
-  }, [snapshot?.preferences.theme]);
+    const root = document.documentElement;
+    const prefs = snapshot?.preferences;
+    root.classList.toggle('dark', prefs?.theme === 'dark');
+    root.setAttribute('data-palette', prefs?.colorPalette || 'cobalt');
+    root.setAttribute('data-density', prefs?.displayDensity || 'comfortable');
+    root.setAttribute('data-scale', prefs?.uiScale || '100');
+  }, [
+    snapshot?.preferences.theme,
+    snapshot?.preferences.colorPalette,
+    snapshot?.preferences.displayDensity,
+    snapshot?.preferences.uiScale,
+  ]);
 
   // URL hash deep linking
   useEffect(() => {
@@ -211,8 +232,17 @@ export default function App() {
     setAuthToken(token);
     setSnapshot({
       ...initialSnapshot,
+      preferences: {
+        ...initialSnapshot.preferences,
+        colorPalette: initialSnapshot.preferences?.colorPalette || 'cobalt',
+        layoutWidth: initialSnapshot.preferences?.layoutWidth || 'wide',
+        displayDensity: initialSnapshot.preferences?.displayDensity || 'comfortable',
+        uiScale: initialSnapshot.preferences?.uiScale || '100',
+      },
       links: initialSnapshot.links ?? [],
       savingsGoals: initialSnapshot.savingsGoals ?? [],
+      focusSessions: initialSnapshot.focusSessions ?? [],
+      activityLogs: initialSnapshot.activityLogs ?? [],
     });
     setOutbox(loadOfflineQueue(initialSnapshot.user.id));
     navigateTab(readTabFromHash());
@@ -228,6 +258,9 @@ export default function App() {
     setSnapshot(null);
     setOutbox([]);
     document.documentElement.classList.remove('dark');
+    document.documentElement.removeAttribute('data-palette');
+    document.documentElement.removeAttribute('data-density');
+    document.documentElement.removeAttribute('data-scale');
   };
 
   if (!snapshot) {
@@ -840,6 +873,55 @@ export default function App() {
     showToast('Added your outtake to the Blooper Reel!');
   };
 
+  const handleRecordFocusSession = async (label: string, durationMinutes: number, taskId: string | null) => {
+    const optimistic: FocusSessionRecord = {
+      id: `focus_${crypto.randomUUID()}`,
+      taskId,
+      label,
+      durationMinutes,
+      completedAt: new Date().toISOString(),
+    };
+    const optimisticLog: ActivityLogItem = {
+      id: `act_${crypto.randomUUID()}`,
+      action: 'focus_completed',
+      entityType: 'focus',
+      summary: `Logged ${durationMinutes}m focus sprint: ${label}`,
+      createdAt: optimistic.completedAt,
+    };
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            focusSessions: [optimistic, ...(prev.focusSessions ?? [])],
+            activityLogs: [optimisticLog, ...(prev.activityLogs ?? [])],
+          }
+        : prev
+    );
+    showToast(`Logged ${durationMinutes}m focus sprint: ${label}`);
+    if (isOffline) {
+      queueMutation({
+        method: 'POST',
+        endpoint: '/api/focus-sessions',
+        body: { label, durationMinutes, taskId },
+        label: `Focus sprint: ${durationMinutes}m`,
+      });
+      return;
+    }
+    const res = await apiRequest<{ session: FocusSessionRecord; activityLogs: ActivityLogItem[] }>('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ label, durationMinutes, taskId }),
+    });
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            focusSessions: [res.session, ...(prev.focusSessions ?? []).filter((f) => f.id !== optimistic.id)],
+            activityLogs: res.activityLogs,
+          }
+        : prev
+    );
+  };
+
   const links = snapshot.links ?? [];
   const activeTaskCount = snapshot.tasks.filter((t) => t.status === 'pending' || t.status === 'in_progress').length;
   const remainingHabitCount = snapshot.habits.filter((h) => !h.completedDates.includes(todayIsoDate())).length;
@@ -853,25 +935,30 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
+    <div className="min-h-[100dvh] w-full overflow-x-clip sl-canvas text-slate-900 dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
-        <div className="h-16 px-6 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 sl-surface border-r z-30">
+        <div className="h-16 px-6 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
           <a
             href="#home"
             onClick={(e) => {
               e.preventDefault();
               navigateTab('home');
             }}
-            className="text-lg font-bold tracking-tight font-display text-slate-900 dark:text-white whitespace-nowrap hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            className="text-lg font-bold tracking-tight font-display text-slate-900 dark:text-white whitespace-nowrap hover:opacity-80 transition-opacity flex items-center gap-2"
           >
-            SmartLife
+            <span
+              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              style={{ backgroundColor: 'var(--sl-accent)' }}
+              aria-hidden="true"
+            />
+            <span>SmartLife</span>
           </a>
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
             title="Quick Jump (Cmd/Ctrl + K)"
-            className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-600 transition-colors"
+            className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-400 hover:text-[var(--sl-accent-text)] hover:border-[var(--sl-accent-border)] transition-colors"
           >
             ⌘K
           </button>
@@ -892,7 +979,7 @@ export default function App() {
                 }}
                 className={`relative w-full px-3 py-2.5 rounded-lg text-sm font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
                   active
-                    ? 'text-blue-700 dark:text-blue-300'
+                    ? 'sl-accent-text'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -900,7 +987,7 @@ export default function App() {
                   <motion.span
                     layoutId="activeNavIndicator"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-lg bg-blue-50 dark:bg-blue-950/60 -z-0"
+                    className="absolute inset-0 rounded-lg sl-accent-soft border -z-0"
                   />
                 )}
                 <span className="flex items-center gap-3 min-w-0 relative z-10">
@@ -995,13 +1082,13 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="h-16 sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 md:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-16 sticky top-0 z-20 sl-surface/95 backdrop-blur border-b px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1012,7 +1099,7 @@ export default function App() {
                   e.preventDefault();
                   navigateTab('home');
                 }}
-                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                className="hover:text-[var(--sl-accent-text)] transition-colors"
               >
                 SmartLife
               </a>{' '}
@@ -1023,12 +1110,12 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Command Palette Launcher */}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-blue-400 dark:hover:border-blue-500 text-slate-600 dark:text-slate-300 text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-[var(--sl-accent-border)] text-slate-600 dark:text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <Search className="w-3.5 h-3.5" />
               <span className="hidden md:inline">Jump & Search</span>
@@ -1041,10 +1128,10 @@ export default function App() {
               whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => setBlooperOpen(true)}
-              className="px-3 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Clapperboard className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Bloopers</span>
+              <span className="hidden md:inline">Bloopers</span>
             </motion.button>
 
             {/* Offline Simulator & Sync Trigger */}
@@ -1052,14 +1139,14 @@ export default function App() {
               type="button"
               onClick={() => setSimulatedOffline((v) => !v)}
               title={isOffline ? 'Switch back to Online & Sync' : 'Test Offline Mode'}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 isOffline
                   ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {isOffline ? <CloudOff className="w-3.5 h-3.5" /> : <Cloud className="w-3.5 h-3.5" />}
-              <span>{isOffline ? `Offline (${outbox.length} queued)` : 'Synced'}</span>
+              <span className="hidden sm:inline">{isOffline ? `Offline (${outbox.length})` : 'Synced'}</span>
             </button>
 
             {outbox.length > 0 && !isOffline && (
@@ -1067,12 +1154,155 @@ export default function App() {
                 type="button"
                 onClick={flushOutbox}
                 disabled={syncing}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg sl-btn-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                 <span>Sync ({outbox.length})</span>
               </button>
             )}
+
+            {/* Quick Display, Color & Resolution Fit Switcher */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Display, color, and page fit settings"
+                title="Colors & Page Fit"
+                onClick={() => {
+                  setDisplayOpen((v) => !v);
+                  setNotificationsOpen(false);
+                }}
+                className={`p-2 rounded-lg border text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${
+                  displayOpen ? 'sl-accent-soft' : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <Monitor className="w-4 h-4" />
+              </button>
+
+              {displayOpen && (
+                <div className="absolute right-0 mt-2 w-80 max-w-[92vw] sl-surface border rounded-xl shadow-xl p-4 z-40 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <Palette className="w-3.5 h-3.5 sl-accent-text" />
+                      <span>Color & Page Fit Studio</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDisplayOpen(false);
+                        navigateTab('settings');
+                      }}
+                      className="text-[11px] sl-accent-text hover:underline whitespace-nowrap"
+                    >
+                      All Settings
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
+                      Color Palette
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {COLOR_PALETTES.map((pal) => {
+                        const active = snapshot.preferences.colorPalette === pal.id;
+                        return (
+                          <button
+                            key={pal.id}
+                            type="button"
+                            onClick={() => handleUpdatePreferences({ colorPalette: pal.id })}
+                            className={`px-2 py-1.5 rounded-lg border text-left transition-colors ${
+                              active
+                                ? 'sl-accent-soft font-medium'
+                                : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1 mb-1">
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pal.primary }} />
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pal.secondary }} />
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pal.tertiary }} />
+                            </div>
+                            <div className="text-[11px] truncate text-slate-800 dark:text-slate-200">
+                              {pal.name.split(' ')[0]}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                      Page Fit Width
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {LAYOUT_WIDTH_OPTIONS.map((opt) => {
+                        const active = snapshot.preferences.layoutWidth === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleUpdatePreferences({ layoutWidth: opt.id })}
+                            className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium whitespace-nowrap ${
+                              active
+                                ? 'sl-accent-soft'
+                                : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {opt.label.split(' ')[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                        Spacing Density
+                      </div>
+                      <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 gap-0.5">
+                        {DENSITY_OPTIONS.map((opt) => {
+                          const active = snapshot.preferences.displayDensity === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleUpdatePreferences({ displayDensity: opt.id })}
+                              className={`flex-1 py-1 rounded text-[10px] font-medium ${
+                                active ? 'sl-btn-primary' : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {opt.label.slice(0, 4)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                        Resolution Scale
+                      </div>
+                      <div className="flex rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 gap-0.5">
+                        {UI_SCALE_OPTIONS.map((opt) => {
+                          const active = snapshot.preferences.uiScale === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleUpdatePreferences({ uiScale: opt.id })}
+                              className={`flex-1 py-1 rounded text-[10px] font-mono font-medium ${
+                                active ? 'sl-btn-primary' : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {opt.id}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -1091,26 +1321,32 @@ export default function App() {
               <button
                 type="button"
                 aria-label="Notifications"
-                onClick={() => setNotificationsOpen((v) => !v)}
+                onClick={() => {
+                  setNotificationsOpen((v) => !v);
+                  setDisplayOpen(false);
+                }}
                 className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 relative"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center">
+                  <span
+                    className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full text-white text-[10px] font-mono flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--sl-accent)' }}
+                  >
                     {unreadCount}
                   </span>
                 )}
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 z-40">
+                <div className="absolute right-0 mt-2 w-80 max-w-[92vw] sl-surface border rounded-xl shadow-lg p-4 z-40">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">Notifications</span>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
                         onClick={handleMarkNotificationsRead}
-                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                        className="text-xs sl-accent-text hover:underline"
                       >
                         Mark all read
                       </button>
@@ -1136,7 +1372,7 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-slate-900 dark:text-slate-100">{n.title}</span>
-                            {!n.read && <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400">New</span>}
+                            {!n.read && <span className="text-[10px] font-mono sl-accent-text">New</span>}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{n.body}</div>
                         </button>
@@ -1195,7 +1431,11 @@ export default function App() {
         />
 
         {/* Viewport */}
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto flex flex-col justify-between gap-10">
+        <main
+          className={`flex-1 sl-page-padding ${containerMaxWidthClass(
+            snapshot.preferences.layoutWidth
+          )} w-full mx-auto flex flex-col justify-between gap-10 transition-[max-width] duration-200`}
+        >
           <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -1203,6 +1443,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="min-w-0 w-full"
           >
           {activeTab === 'home' && (
             <DashboardView
@@ -1225,7 +1466,7 @@ export default function App() {
               }}
               onOpenBloopers={() => setBlooperOpen(true)}
               onOpenLink={handleRecordLinkClick}
-              onFocusComplete={showToast}
+              onFocusComplete={handleRecordFocusSession}
             />
           )}
 
@@ -1320,6 +1561,8 @@ export default function App() {
               tasks={snapshot.tasks}
               transactions={snapshot.transactions}
               habits={snapshot.habits}
+              focusSessions={snapshot.focusSessions ?? []}
+              activityLogs={snapshot.activityLogs ?? []}
               onExportWorkspace={handleExportWorkspace}
             />
           )}

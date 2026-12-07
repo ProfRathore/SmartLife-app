@@ -1,9 +1,11 @@
 import { db } from './db.ts';
 import type {
+  ActivityLogItem,
   AIConversation,
   BudgetItem,
   CalendarEvent,
   FinanceAccount,
+  FocusSessionRecord,
   HabitItem,
   NoteItem,
   NotificationItem,
@@ -82,11 +84,20 @@ export function getUserProfile(userId: string): UserProfile | null {
   };
 }
 
+const VALID_PALETTES = new Set(['cobalt', 'emerald', 'teal', 'violet', 'amber', 'crimson']);
+const VALID_WIDTHS = new Set(['boxed', 'wide', 'full']);
+const VALID_DENSITIES = new Set(['compact', 'comfortable', 'spacious']);
+const VALID_SCALES = new Set(['90', '100', '110']);
+
 export function getUserPreferences(userId: string): UserPreferences {
   const row = db.prepare(`SELECT * FROM user_preferences WHERE user_id = ?`).get(userId) as Record<string, unknown> | undefined;
   if (!row) {
     return {
       theme: 'light',
+      colorPalette: 'cobalt',
+      layoutWidth: 'wide',
+      displayDensity: 'comfortable',
+      uiScale: '100',
       currency: 'USD',
       timezone: 'America/Los_Angeles',
       language: 'English (US)',
@@ -96,8 +107,17 @@ export function getUserPreferences(userId: string): UserPreferences {
       weeklyDigest: true,
     };
   }
+  const paletteRaw = String(row.color_palette || 'cobalt');
+  const widthRaw = String(row.layout_width || 'wide');
+  const densityRaw = String(row.display_density || 'comfortable');
+  const scaleRaw = String(row.ui_scale || '100');
+
   return {
     theme: row.theme === 'dark' ? 'dark' : 'light',
+    colorPalette: (VALID_PALETTES.has(paletteRaw) ? paletteRaw : 'cobalt') as UserPreferences['colorPalette'],
+    layoutWidth: (VALID_WIDTHS.has(widthRaw) ? widthRaw : 'wide') as UserPreferences['layoutWidth'],
+    displayDensity: (VALID_DENSITIES.has(densityRaw) ? densityRaw : 'comfortable') as UserPreferences['displayDensity'],
+    uiScale: (VALID_SCALES.has(scaleRaw) ? scaleRaw : '100') as UserPreferences['uiScale'],
     currency: (String(row.currency) as UserPreferences['currency']) || 'USD',
     timezone: String(row.timezone),
     language: String(row.language),
@@ -308,6 +328,32 @@ export function getUserSavingsGoals(userId: string): SavingsGoal[] {
   }));
 }
 
+export function getUserFocusSessions(userId: string): FocusSessionRecord[] {
+  const rows = db
+    .prepare(`SELECT * FROM focus_sessions WHERE user_id = ? ORDER BY completed_at DESC LIMIT 40`)
+    .all(userId) as Array<Record<string, unknown>>;
+  return rows.map((f) => ({
+    id: String(f.id),
+    taskId: f.task_id ? String(f.task_id) : null,
+    label: String(f.label),
+    durationMinutes: Number(f.duration_minutes),
+    completedAt: String(f.completed_at),
+  }));
+}
+
+export function getUserActivityLogs(userId: string): ActivityLogItem[] {
+  const rows = db
+    .prepare(`SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 40`)
+    .all(userId) as Array<Record<string, unknown>>;
+  return rows.map((a) => ({
+    id: String(a.id),
+    action: String(a.action),
+    entityType: String(a.entity_type),
+    summary: String(a.summary),
+    createdAt: String(a.created_at),
+  }));
+}
+
 export function getWorkspaceSnapshot(userId: string): WorkspaceSnapshot | null {
   const user = getUserProfile(userId);
   if (!user) return null;
@@ -322,6 +368,8 @@ export function getWorkspaceSnapshot(userId: string): WorkspaceSnapshot | null {
     budgets: getUserBudgets(userId),
     savingsGoals: getUserSavingsGoals(userId),
     habits: getUserHabits(userId),
+    focusSessions: getUserFocusSessions(userId),
+    activityLogs: getUserActivityLogs(userId),
     notifications: getUserNotifications(userId),
     conversations: getUserConversations(userId),
     links: getUserLinks(userId),

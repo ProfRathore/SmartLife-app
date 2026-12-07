@@ -29,6 +29,10 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS user_preferences (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     theme TEXT NOT NULL DEFAULT 'light',
+    color_palette TEXT NOT NULL DEFAULT 'cobalt',
+    layout_width TEXT NOT NULL DEFAULT 'wide',
+    display_density TEXT NOT NULL DEFAULT 'comfortable',
+    ui_scale TEXT NOT NULL DEFAULT '100',
     currency TEXT NOT NULL DEFAULT 'USD',
     timezone TEXT NOT NULL DEFAULT 'America/Los_Angeles',
     language TEXT NOT NULL DEFAULT 'English (US)',
@@ -218,7 +222,43 @@ db.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_savings_goals_user ON savings_goals(user_id, created_at);
+
+  CREATE TABLE IF NOT EXISTS focus_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+    label TEXT NOT NULL,
+    duration_minutes INTEGER NOT NULL,
+    completed_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_focus_sessions_user ON focus_sessions(user_id, completed_at);
+
+  CREATE TABLE IF NOT EXISTS activity_logs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_activity_logs_user ON activity_logs(user_id, created_at);
 `);
+
+const prefColumns = new Set(
+  (db.prepare(`PRAGMA table_info(user_preferences)`).all() as Array<{ name: string }>).map((c) => c.name)
+);
+if (!prefColumns.has('color_palette')) {
+  db.exec(`ALTER TABLE user_preferences ADD COLUMN color_palette TEXT NOT NULL DEFAULT 'cobalt'`);
+}
+if (!prefColumns.has('layout_width')) {
+  db.exec(`ALTER TABLE user_preferences ADD COLUMN layout_width TEXT NOT NULL DEFAULT 'wide'`);
+}
+if (!prefColumns.has('display_density')) {
+  db.exec(`ALTER TABLE user_preferences ADD COLUMN display_density TEXT NOT NULL DEFAULT 'comfortable'`);
+}
+if (!prefColumns.has('ui_scale')) {
+  db.exec(`ALTER TABLE user_preferences ADD COLUMN ui_scale TEXT NOT NULL DEFAULT '100'`);
+}
 
 export function uid(): string {
   return crypto.randomUUID();
@@ -593,4 +633,19 @@ export function seedStarterWorkspace(userId: string): void {
   `);
   insertGoal.run(uid(), userId, 'Emergency Fund Reserve', 2500000, 1845000, isoDateOffset(180), 'Safety Net', now);
   insertGoal.run(uid(), userId, 'Workstation & Mobile Upgrade', 220000, 135000, isoDateOffset(75), 'Equipment', now);
+
+  // Starter Focus Sessions & Activity Logs
+  const insertFocus = db.prepare(`
+    INSERT INTO focus_sessions (id, user_id, task_id, label, duration_minutes, completed_at)
+    VALUES (?, ?, NULL, ?, ?, ?)
+  `);
+  insertFocus.run(uid(), userId, 'Roadmap Architecture Deep Work', 45, isoDateTimeOffset(-1, 10, 30));
+  insertFocus.run(uid(), userId, 'Sprint Planning & Triage', 25, isoDateTimeOffset(0, 9, 15));
+
+  const insertActivity = db.prepare(`
+    INSERT INTO activity_logs (id, user_id, action, entity_type, summary, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  insertActivity.run(uid(), userId, 'workspace_seeded', 'system', 'Initialized starter workspace, goals, and habits', now);
+  insertActivity.run(uid(), userId, 'focus_completed', 'focus', 'Logged 45m focus sprint: Roadmap Architecture Deep Work', isoDateTimeOffset(-1, 10, 30));
 }

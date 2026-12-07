@@ -215,7 +215,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <button
             type="button"
             onClick={() => setShowCreateForm((v) => !v)}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             {showCreateForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             <span>{showCreateForm ? 'Close' : 'Add Task'}</span>
@@ -332,7 +332,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                className="px-5 py-2 rounded-lg sl-btn-primary text-sm font-medium"
               >
                 {submitting ? 'Saving...' : 'Save Task'}
               </button>

@@ -52,7 +52,7 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           <span>{showForm ? 'Close' : 'New Habit'}</span>
@@ -119,13 +119,13 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
           </div>
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-slate-500">Cancel</button>
-            <button type="submit" className="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium">Create Habit</button>
+            <button type="submit" className="px-5 py-2 rounded-lg sl-btn-primary text-sm font-medium">Create Habit</button>
           </div>
         </motion.form>
       )}
       </AnimatePresence>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="sl-surface border rounded-xl overflow-hidden">
         {habits.length === 0 ? (
           <div className="p-12 text-center text-sm text-slate-500">
             No habits created yet. Add your first daily routine above.
@@ -163,7 +163,7 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
                   </div>
 
                   {/* 7-day interactive grid */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {last7Days.map((d) => {
                       const active = h.completedDates.includes(d);
                       const label = new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' });
@@ -177,7 +177,7 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
                           onClick={() => onToggleHabitDate(h.id, d)}
                           className={`w-9 h-9 rounded-lg border text-xs font-medium flex flex-col items-center justify-center transition-colors ${
                             active
-                              ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                              ? 'sl-btn-primary border-transparent shadow-sm'
                               : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-slate-400'
                           }`}
                         >

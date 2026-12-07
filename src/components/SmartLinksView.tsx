@@ -118,7 +118,7 @@ export const SmartLinksView: React.FC<SmartLinksViewProps> = ({
           whileTap={{ scale: 0.96 }}
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           <span>{showForm ? 'Close' : 'Add Smart Link'}</span>

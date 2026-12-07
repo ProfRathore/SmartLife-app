@@ -12,8 +12,17 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export type ColorPalette = 'cobalt' | 'emerald' | 'teal' | 'violet' | 'amber' | 'crimson';
+export type LayoutWidth = 'boxed' | 'wide' | 'full';
+export type DisplayDensity = 'compact' | 'comfortable' | 'spacious';
+export type UiScale = '90' | '100' | '110';
+
 export interface UserPreferences {
   theme: 'light' | 'dark';
+  colorPalette: ColorPalette;
+  layoutWidth: LayoutWidth;
+  displayDensity: DisplayDensity;
+  uiScale: UiScale;
   currency: 'USD' | 'EUR' | 'GBP' | 'INR' | 'CAD';
   timezone: string;
   language: string;
@@ -169,6 +178,22 @@ export interface SavingsGoal {
   createdAt: string;
 }
 
+export interface FocusSessionRecord {
+  id: string;
+  taskId: string | null;
+  label: string;
+  durationMinutes: number;
+  completedAt: string;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  action: string;
+  entityType: string;
+  summary: string;
+  createdAt: string;
+}
+
 export interface WorkspaceSnapshot {
   user: UserProfile;
   preferences: UserPreferences;
@@ -180,6 +205,8 @@ export interface WorkspaceSnapshot {
   budgets: BudgetItem[];
   savingsGoals: SavingsGoal[];
   habits: HabitItem[];
+  focusSessions?: FocusSessionRecord[];
+  activityLogs?: ActivityLogItem[];
   notifications: NotificationItem[];
   conversations: AIConversation[];
   links: SmartLink[];

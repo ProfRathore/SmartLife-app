@@ -12,9 +12,11 @@ import {
 } from './auth.ts';
 import {
   getUserAccounts,
+  getUserActivityLogs,
   getUserBudgets,
   getUserConversations,
   getUserEvents,
+  getUserFocusSessions,
   getUserHabits,
   getUserLinks,
   getUserNotes,
@@ -1077,6 +1079,10 @@ apiRouter.patch('/settings/profile', requireAuth, (req, res) => {
 apiRouter.patch('/settings/preferences', requireAuth, (req, res) => {
   const schema = z.object({
     theme: z.enum(['light', 'dark']).optional(),
+    colorPalette: z.enum(['cobalt', 'emerald', 'teal', 'violet', 'amber', 'crimson']).optional(),
+    layoutWidth: z.enum(['boxed', 'wide', 'full']).optional(),
+    displayDensity: z.enum(['compact', 'comfortable', 'spacious']).optional(),
+    uiScale: z.enum(['90', '100', '110']).optional(),
     currency: z.enum(['USD', 'EUR', 'GBP', 'INR', 'CAD']).optional(),
     timezone: z.string().min(1).max(60).optional(),
     language: z.string().min(1).max(40).optional(),
@@ -1093,10 +1099,17 @@ apiRouter.patch('/settings/preferences', requireAuth, (req, res) => {
   const current = getUserPreferences(req.user!.id);
   const next = { ...current, ...parsed.data };
   db.prepare(`
-    INSERT INTO user_preferences (user_id, theme, currency, timezone, language, notify_tasks, notify_budget_alerts, notify_habit_reminders, weekly_digest)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO user_preferences (
+      user_id, theme, color_palette, layout_width, display_density, ui_scale,
+      currency, timezone, language, notify_tasks, notify_budget_alerts, notify_habit_reminders, weekly_digest
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET
       theme = excluded.theme,
+      color_palette = excluded.color_palette,
+      layout_width = excluded.layout_width,
+      display_density = excluded.display_density,
+      ui_scale = excluded.ui_scale,
       currency = excluded.currency,
       timezone = excluded.timezone,
       language = excluded.language,
@@ -1107,6 +1120,10 @@ apiRouter.patch('/settings/preferences', requireAuth, (req, res) => {
   `).run(
     req.user!.id,
     next.theme,
+    next.colorPalette,
+    next.layoutWidth,
+    next.displayDensity,
+    next.uiScale,
     next.currency,
     next.timezone,
     next.language,
@@ -1321,4 +1338,59 @@ apiRouter.delete('/links/:id', requireAuth, (req, res) => {
   }
   res.json({ ok: true });
 });
+
+// ================= FOCUS SESSIONS & ACTIVITY LOGS =================
+
+const focusSessionSchema = z.object({
+  taskId: z.string().nullable().optional().default(null),
+  label: z.string().min(1).max(160),
+  durationMinutes: z.number().int().min(1).max(240),
+});
+
+apiRouter.get('/focus-sessions', requireAuth, (req, res) => {
+  res.json({ focusSessions: getUserFocusSessions(req.user!.id) });
+});
+
+apiRouter.post('/focus-sessions', requireAuth, (req, res) => {
+  const parsed = focusSessionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid focus session.' });
+    return;
+  }
+  const d = parsed.data;
+  let validTaskId: string | null = null;
+  if (d.taskId) {
+    const ownTask = db.prepare(`SELECT id FROM tasks WHERE id = ? AND user_id = ?`).get(d.taskId, req.user!.id);
+    if (ownTask) validTaskId = d.taskId;
+  }
+
+  const id = uid();
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    db.prepare(`
+      INSERT INTO focus_sessions (id, user_id, task_id, label, duration_minutes, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, req.user!.id, validTaskId, d.label.trim(), d.durationMinutes, now);
+
+    db.prepare(`
+      INSERT INTO activity_logs (id, user_id, action, entity_type, summary, created_at)
+      VALUES (?, ?, 'focus_completed', 'focus', ?, ?)
+    `).run(uid(), req.user!.id, `Logged ${d.durationMinutes}m focus sprint: ${d.label.trim()}`, now);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  res.status(201).json({
+    session: getUserFocusSessions(req.user!.id).find((s) => s.id === id),
+    activityLogs: getUserActivityLogs(req.user!.id),
+  });
+});
+
+apiRouter.get('/activity-logs', requireAuth, (req, res) => {
+  res.json({ activityLogs: getUserActivityLogs(req.user!.id) });
+});
+
 

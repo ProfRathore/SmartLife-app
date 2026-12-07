@@ -176,7 +176,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                     onClick={() => setActiveConvId(c.id)}
                     className={`w-full px-3 py-2 rounded-lg text-left text-xs transition-colors truncate ${
                       c.id === activeConvId
-                        ? 'bg-blue-600 text-white font-medium'
+                        ? 'sl-btn-primary font-medium'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -189,7 +189,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         </div>
 
         {/* Right: Chat Stream */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col min-h-[540px] max-h-[680px]">
+        <div className="lg:col-span-8 sl-surface border rounded-xl flex flex-col min-h-[420px] h-[calc(100dvh-16rem)] min-h-0">
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             {messages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-16">
@@ -210,7 +210,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                   <div
                     className={`max-w-[85%] rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                       msg.role === 'user'
-                        ? 'bg-blue-600 text-white'
+                        ? 'sl-btn-primary'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
                     }`}
                   >
@@ -281,7 +281,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 rounded-lg sl-btn-primary disabled:opacity-50 text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Send className="w-4 h-4" />
               <span>Send</span>

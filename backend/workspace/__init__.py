@@ -1,0 +1,1 @@
+# SmartLife Workspace Django App

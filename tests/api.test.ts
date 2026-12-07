@@ -280,4 +280,62 @@ describe('SmartLife API Integration Suite', () => {
     assert.equal(restoreRes.data.imported.notes, 1);
     assert.equal(restoreRes.data.imported.links, 1);
   });
+
+  it('persists Pomodoro focus sessions and appends user activity logs', async () => {
+    const focusRes = await apiJson<{
+      session: { id: string; durationMinutes: number; label: string };
+      activityLogs: Array<{ action: string; summary: string }>;
+    }>('/focus-sessions', {
+      method: 'POST',
+      token: primaryToken,
+      body: {
+        taskId: createdTaskId,
+        label: 'Test Execution Sprint',
+        durationMinutes: 25,
+      },
+    });
+    assert.equal(focusRes.status, 201);
+    assert.equal(focusRes.data.session.durationMinutes, 25);
+    assert.ok(focusRes.data.activityLogs.some((a) => a.summary.includes('Test Execution Sprint')));
+
+    const logsRes = await apiJson<{ activityLogs: Array<{ action: string }> }>('/activity-logs', {
+      token: primaryToken,
+    });
+    assert.equal(logsRes.status, 200);
+    assert.ok(logsRes.data.activityLogs.length >= 1);
+  });
+
+  it('persists chromatic palette, page fit width, display density, and resolution scale', async () => {
+    const patchRes = await apiJson<{
+      preferences: {
+        theme: string;
+        colorPalette: string;
+        layoutWidth: string;
+        displayDensity: string;
+        uiScale: string;
+      };
+    }>('/settings/preferences', {
+      method: 'PATCH',
+      token: primaryToken,
+      body: {
+        theme: 'dark',
+        colorPalette: 'emerald',
+        layoutWidth: 'full',
+        displayDensity: 'compact',
+        uiScale: '90',
+      },
+    });
+    assert.equal(patchRes.status, 200);
+    assert.equal(patchRes.data.preferences.colorPalette, 'emerald');
+    assert.equal(patchRes.data.preferences.layoutWidth, 'full');
+    assert.equal(patchRes.data.preferences.displayDensity, 'compact');
+    assert.equal(patchRes.data.preferences.uiScale, '90');
+
+    const badRes = await apiJson('/settings/preferences', {
+      method: 'PATCH',
+      token: primaryToken,
+      body: { colorPalette: 'neon-invalid' },
+    });
+    assert.equal(badRes.status, 400);
+  });
 });

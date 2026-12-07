@@ -46,21 +46,34 @@ npm test
 # 4. Type-check and build production bundle
 npm run lint
 npm run build
+# 5. Audit source line counts across web, mobile, backend, tests, and docs
+node scripts/count-lines.mjs
 ```
+
+### Repository Structure
+
+- `src/`, `server/`, `server.ts`: Live web platform (React 19 + Express + SQLite WAL on port `3000`).
+- `mobile/`: Native Android application (Expo + React Native + React Navigation + Redux Toolkit + React Native Paper + Expo SQLite + SecureStore).
+- `backend/`: Django REST Framework + MySQL backend (`smartlife_backend/` + `workspace/`).
+- `tests/`: Automated unit and API integration tests (`tsx --test tests/*.test.ts`).
 
 ### Environment Variables
 
 Configure environment secrets via `.env` (never commit real secrets; see `.env.example`):
 
-- `GEMINI_API_KEY`: Server-side API key used exclusively inside `server/ai.ts`.
-- `SESSION_SECRET`: Optional HMAC key for session token hashing (auto-generated securely per process if omitted).
+- `GEMINI_API_KEY`: Server-side API key used exclusively inside `server/ai.ts` and `backend/workspace/ai_service.py`.
+- `SESSION_SECRET` / `DJANGO_SECRET_KEY`: Server-side signing secret.
 - `APP_URL`: Public application URL in hosted environments.
 
 ---
 
 ## Documentation Index
 
+- [Phase 1 Audit & Migration Plan](docs/MIGRATION_PLAN.md)
+- [Android & Django/MySQL Setup Guide](docs/ANDROID_AND_DJANGO_SETUP.md)
 - [Architecture & Offline Sync](docs/ARCHITECTURE.md)
+- [User Feature & Screen Guide](docs/FEATURE_GUIDE.md)
 - [REST API Reference](docs/API.md)
 - [SQLite Database Schema](docs/DATABASE.md)
 - [Testing & React Native / Django Roadmap](docs/TESTING_AND_MOBILE_GUIDE.md)
+- [Troubleshooting & Runbook](docs/TROUBLESHOOTING.md)

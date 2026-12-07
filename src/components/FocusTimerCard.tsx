@@ -5,7 +5,7 @@ import type { TaskItem } from '../types/smartlife';
 
 interface FocusTimerCardProps {
   tasks: TaskItem[];
-  onSessionComplete: (label: string) => void;
+  onSessionComplete: (label: string, durationMinutes: number, taskId: string | null) => void;
 }
 
 const MODES = [
@@ -32,7 +32,9 @@ export const FocusTimerCard: React.FC<FocusTimerCardProps> = ({ tasks, onSession
           setRunning(false);
           const taskTitle = tasks.find((t) => t.id === linkedTaskId)?.title;
           onSessionComplete(
-            taskTitle ? `${activeMode.label} complete on "${taskTitle}"!` : `${activeMode.label} session complete!`
+            taskTitle ? `${activeMode.label}: ${taskTitle}` : `${activeMode.label} Sprint`,
+            activeMode.minutes,
+            linkedTaskId || null
           );
           return totalSeconds;
         }
@@ -40,7 +42,7 @@ export const FocusTimerCard: React.FC<FocusTimerCardProps> = ({ tasks, onSession
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [running, totalSeconds, activeMode.label, linkedTaskId, tasks, onSessionComplete]);
+  }, [running, totalSeconds, activeMode.label, activeMode.minutes, linkedTaskId, tasks, onSessionComplete]);
 
   const switchMode = (nextId: 'focus' | 'short' | 'deep') => {
     const next = MODES.find((m) => m.id === nextId)!;
@@ -57,6 +59,15 @@ export const FocusTimerCard: React.FC<FocusTimerCardProps> = ({ tasks, onSession
   const strokeDashoffset = circumference * (1 - progress);
 
   const activeTasks = tasks.filter((t) => t.status === 'pending' || t.status === 'in_progress');
+
+  const logCurrentModeNow = () => {
+    const taskTitle = tasks.find((t) => t.id === linkedTaskId)?.title;
+    onSessionComplete(
+      taskTitle ? `${activeMode.label}: ${taskTitle}` : `${activeMode.label} Sprint`,
+      activeMode.minutes,
+      linkedTaskId || null
+    );
+  };
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-4">
@@ -104,7 +115,7 @@ export const FocusTimerCard: React.FC<FocusTimerCardProps> = ({ tasks, onSession
               strokeDasharray={circumference}
               animate={{ strokeDashoffset }}
               transition={{ duration: 0.35 }}
-              className="stroke-blue-600 dark:stroke-blue-500"
+              stroke="var(--sl-accent)"
             />
           </svg>
           <span className="absolute text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
@@ -132,11 +143,19 @@ export const FocusTimerCard: React.FC<FocusTimerCardProps> = ({ tasks, onSession
               whileTap={{ scale: 0.95 }}
               type="button"
               onClick={() => setRunning((r) => !r)}
-              className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5"
+              className="flex-1 py-1.5 px-3 rounded-lg sl-btn-primary text-xs font-medium inline-flex items-center justify-center gap-1.5"
             >
               {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{running ? 'Pause' : 'Start'}</span>
             </motion.button>
+            <button
+              type="button"
+              onClick={logCurrentModeNow}
+              title="Log completed focus block"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              Log +{activeMode.minutes}m
+            </button>
             <button
               type="button"
               aria-label="Reset focus timer"

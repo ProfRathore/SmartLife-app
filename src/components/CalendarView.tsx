@@ -198,7 +198,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             onClick={() => setShowTasksOverlay((v) => !v)}
             className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               showTasksOverlay
-                ? 'border-blue-300 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                ? 'sl-accent-soft'
                 : 'border-slate-200 dark:border-slate-700 text-slate-500'
             }`}
           >
@@ -226,7 +226,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <button
             type="button"
             onClick={() => (showForm ? setShowForm(false) : openCreateForm(selectedDay))}
-            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg sl-btn-primary text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             <span>{showForm ? 'Close' : 'Schedule Event'}</span>
@@ -529,7 +529,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
       {viewMode === 'month' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+          <div className="lg:col-span-8 sl-surface border rounded-xl sl-card-pad overflow-x-auto">
+            <div className="min-w-[540px]">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {cursorDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
@@ -584,13 +585,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     onClick={() => setSelectedDay(cell.dateStr)}
                     className={`min-h-20 p-2 rounded-lg border text-left flex flex-col justify-between transition-colors ${
                       isSelected
-                        ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/30'
+                        ? 'sl-accent-soft'
                         : 'border-slate-100 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
                     } ${!cell.inMonth ? 'opacity-40' : ''}`}
                   >
                     <span
                       className={`text-xs font-mono tabular-nums ${
-                        isToday ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'
+                        isToday ? 'font-bold sl-accent-text' : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {cell.dayNum}
@@ -598,7 +599,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     {(dayEvents.length > 0 || dayTasks.length > 0) && (
                       <div className="space-y-0.5 mt-1 w-full">
                         {dayEvents.slice(0, 2).map((ev) => (
-                          <div key={ev.id} className="text-[11px] truncate text-blue-700 dark:text-blue-300 font-medium">
+                          <div key={ev.id} className="text-[11px] truncate sl-accent-text font-medium">
                             {formatTimeShort(ev.startTime)} {ev.title}
                           </div>
                         ))}
@@ -613,9 +614,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 );
               })}
             </div>
+            </div>
           </div>
 
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+          <div className="lg:col-span-4 sl-surface border rounded-xl sl-card-pad">
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
               {formatDateShort(selectedDay)}
             </h3>
