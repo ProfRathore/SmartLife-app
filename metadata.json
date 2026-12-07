@@ -1,0 +1,6 @@
+{
+  "name": "SmartLife",
+  "description": "AI-powered personal productivity and lifestyle management workspace for tasks, calendar, notes, personal finance, habits, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
