@@ -7,6 +7,7 @@ import type {
   HabitItem,
   NoteItem,
   NotificationItem,
+  SavingsGoal,
   SmartLink,
   SubTask,
   TaskItem,
@@ -292,6 +293,21 @@ export function getUserLinks(userId: string): SmartLink[] {
   }));
 }
 
+export function getUserSavingsGoals(userId: string): SavingsGoal[] {
+  const rows = db
+    .prepare(`SELECT * FROM savings_goals WHERE user_id = ? ORDER BY created_at DESC`)
+    .all(userId) as Array<Record<string, unknown>>;
+  return rows.map((g) => ({
+    id: String(g.id),
+    name: String(g.name),
+    targetCents: Number(g.target_cents),
+    currentCents: Number(g.current_cents ?? 0),
+    targetDate: g.target_date ? String(g.target_date) : null,
+    category: String(g.category || 'Savings'),
+    createdAt: String(g.created_at),
+  }));
+}
+
 export function getWorkspaceSnapshot(userId: string): WorkspaceSnapshot | null {
   const user = getUserProfile(userId);
   if (!user) return null;
@@ -304,6 +320,7 @@ export function getWorkspaceSnapshot(userId: string): WorkspaceSnapshot | null {
     accounts: getUserAccounts(userId),
     transactions: getUserTransactions(userId),
     budgets: getUserBudgets(userId),
+    savingsGoals: getUserSavingsGoals(userId),
     habits: getUserHabits(userId),
     notifications: getUserNotifications(userId),
     conversations: getUserConversations(userId),

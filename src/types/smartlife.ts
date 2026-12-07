@@ -159,6 +159,16 @@ export interface SmartLink {
   createdAt: string;
 }
 
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetCents: number;
+  currentCents: number;
+  targetDate: string | null;
+  category: string;
+  createdAt: string;
+}
+
 export interface WorkspaceSnapshot {
   user: UserProfile;
   preferences: UserPreferences;
@@ -168,6 +178,7 @@ export interface WorkspaceSnapshot {
   accounts: FinanceAccount[];
   transactions: TransactionItem[];
   budgets: BudgetItem[];
+  savingsGoals: SavingsGoal[];
   habits: HabitItem[];
   notifications: NotificationItem[];
   conversations: AIConversation[];

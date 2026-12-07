@@ -51,6 +51,7 @@ import type {
   NoteItem,
   OfflineMutation,
   RecurrenceRule,
+  SavingsGoal,
   SmartLink,
   TaskItem,
   TaskPriority,
@@ -211,6 +212,7 @@ export default function App() {
     setSnapshot({
       ...initialSnapshot,
       links: initialSnapshot.links ?? [],
+      savingsGoals: initialSnapshot.savingsGoals ?? [],
     });
     setOutbox(loadOfflineQueue(initialSnapshot.user.id));
     navigateTab(readTabFromHash());
@@ -362,6 +364,28 @@ export default function App() {
     setSnapshot((prev) => (prev ? { ...prev, events: [...prev.events, res.event] } : prev));
   };
 
+  const handleUpdateEvent = async (id: string, updates: Partial<CalendarEvent>) => {
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            events: prev.events.map((e) => (e.id === id ? { ...e, ...updates, updatedAt: new Date().toISOString() } : e)),
+          }
+        : prev
+    );
+    if (isOffline) {
+      queueMutation({ method: 'PATCH', endpoint: `/api/calendar/${id}`, body: updates, label: 'Update event' });
+      return;
+    }
+    const res = await apiRequest<{ event: CalendarEvent }>(`/api/calendar/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    setSnapshot((prev) =>
+      prev ? { ...prev, events: prev.events.map((e) => (e.id === id ? res.event : e)) } : prev
+    );
+  };
+
   const handleDeleteEvent = async (id: string) => {
     setSnapshot((prev) => (prev ? { ...prev, events: prev.events.filter((e) => e.id !== id) } : prev));
     if (isOffline) {
@@ -491,6 +515,46 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleCreateSavingsGoal = async (payload: {
+    name: string;
+    targetCents: number;
+    currentCents: number;
+    targetDate: string | null;
+    category: string;
+  }) => {
+    const res = await apiRequest<{ goal: SavingsGoal }>('/api/finance/goals', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setSnapshot((prev) =>
+      prev ? { ...prev, savingsGoals: [res.goal, ...(prev.savingsGoals ?? [])] } : prev
+    );
+    showToast(`Created savings goal: ${res.goal.name}`);
+  };
+
+  const handleContributeGoal = async (goalId: string, amountCents: number) => {
+    const res = await apiRequest<{ goal: SavingsGoal }>(`/api/finance/goals/${goalId}/contribute`, {
+      method: 'POST',
+      body: JSON.stringify({ amountCents }),
+    });
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            savingsGoals: (prev.savingsGoals ?? []).map((g) => (g.id === goalId ? res.goal : g)),
+          }
+        : prev
+    );
+    showToast('Added contribution to savings goal.');
+  };
+
+  const handleDeleteSavingsGoal = async (goalId: string) => {
+    setSnapshot((prev) =>
+      prev ? { ...prev, savingsGoals: (prev.savingsGoals ?? []).filter((g) => g.id !== goalId) } : prev
+    );
+    await apiRequest(`/api/finance/goals/${goalId}`, { method: 'DELETE' });
+  };
+
   // ============== HABIT HANDLERS ==============
   const handleCreateHabit = async (payload: {
     name: string;
@@ -568,6 +632,25 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleRestoreBackup = async (jsonText: string) => {
+    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    const payload = {
+      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+      links: Array.isArray(parsed.links) ? parsed.links : [],
+    };
+    const res = await apiRequest<{
+      imported: { tasks: number; notes: number; links: number };
+      snapshot: WorkspaceSnapshot;
+    }>('/api/workspace/restore', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setSnapshot(res.snapshot);
+    showToast(`Restored ${res.imported.tasks} tasks, ${res.imported.notes} notes, ${res.imported.links} links.`);
+    return res.imported;
+  };
+
   const handleDeleteAccount = async () => {
     await apiRequest('/api/auth/account', { method: 'DELETE' });
     setAuthToken(null);
@@ -580,6 +663,29 @@ export default function App() {
     );
     if (!isOffline) {
       await apiRequest('/api/notifications/read-all', { method: 'PATCH' });
+    }
+  };
+
+  const handleMarkOneNotificationRead = async (id: string) => {
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            notifications: prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+          }
+        : prev
+    );
+    if (!isOffline) {
+      await apiRequest(`/api/notifications/${id}/read`, { method: 'PATCH' });
+    }
+  };
+
+  const handleClearReadNotifications = async () => {
+    setSnapshot((prev) =>
+      prev ? { ...prev, notifications: prev.notifications.filter((n) => !n.read) } : prev
+    );
+    if (!isOffline) {
+      await apiRequest('/api/notifications/clear-read', { method: 'DELETE' });
     }
   };
 
@@ -1000,23 +1106,40 @@ export default function App() {
                 <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 z-40">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">Notifications</span>
-                    <button
-                      type="button"
-                      onClick={handleMarkNotificationsRead}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                    >
-                      Mark all read
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleMarkNotificationsRead}
+                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearReadNotifications}
+                        className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                      >
+                        Clear read
+                      </button>
+                    </div>
                   </div>
                   <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto">
                     {snapshot.notifications.length === 0 ? (
                       <p className="py-6 text-center text-xs text-slate-500">No notifications.</p>
                     ) : (
                       snapshot.notifications.map((n) => (
-                        <div key={n.id} className={`py-2.5 ${n.read ? 'opacity-65' : ''}`}>
-                          <div className="text-xs font-medium text-slate-900 dark:text-slate-100">{n.title}</div>
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => !n.read && handleMarkOneNotificationRead(n.id)}
+                          className={`w-full text-left py-2.5 transition-opacity ${n.read ? 'opacity-60' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-slate-900 dark:text-slate-100">{n.title}</span>
+                            {!n.read && <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400">New</span>}
+                          </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{n.body}</div>
-                        </div>
+                        </button>
                       ))
                     )}
                   </div>
@@ -1120,7 +1243,9 @@ export default function App() {
           {activeTab === 'calendar' && (
             <CalendarView
               events={snapshot.events}
+              tasks={snapshot.tasks}
               onCreateEvent={handleCreateEvent}
+              onUpdateEvent={handleUpdateEvent}
               onDeleteEvent={handleDeleteEvent}
             />
           )}
@@ -1144,10 +1269,14 @@ export default function App() {
               accounts={snapshot.accounts}
               transactions={snapshot.transactions}
               budgets={snapshot.budgets}
+              savingsGoals={snapshot.savingsGoals ?? []}
               onCreateAccount={handleCreateAccount}
               onCreateTransaction={handleCreateTransaction}
               onDeleteTransaction={handleDeleteTransaction}
               onSetBudget={handleSetBudget}
+              onCreateSavingsGoal={handleCreateSavingsGoal}
+              onContributeGoal={handleContributeGoal}
+              onDeleteSavingsGoal={handleDeleteSavingsGoal}
               onDownloadCsv={handleDownloadCsv}
             />
           )}
@@ -1202,6 +1331,7 @@ export default function App() {
               onUpdateProfile={handleUpdateProfile}
               onUpdatePreferences={handleUpdatePreferences}
               onExportWorkspace={handleExportWorkspace}
+              onRestoreBackup={handleRestoreBackup}
               onDeleteAccount={handleDeleteAccount}
               onLogout={handleLogout}
             />

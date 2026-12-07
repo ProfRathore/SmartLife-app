@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Download, LogOut, Shield, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, LogOut, Shield, Trash2, Upload } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import type { UserPreferences, UserProfile, UserSessionInfo } from '../types/smartlife';
 
@@ -9,6 +9,7 @@ interface SettingsViewProps {
   onUpdateProfile: (updates: { fullName: string; roleTitle: string }) => Promise<void>;
   onUpdatePreferences: (updates: Partial<UserPreferences>) => Promise<void>;
   onExportWorkspace: () => void;
+  onRestoreBackup: (jsonText: string) => Promise<{ tasks: number; notes: number; links: number }>;
   onDeleteAccount: () => Promise<void>;
   onLogout: () => void;
 }
@@ -19,14 +20,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateProfile,
   onUpdatePreferences,
   onExportWorkspace,
+  onRestoreBackup,
   onDeleteAccount,
   onLogout,
 }) => {
   const [fullName, setFullName] = useState(user.fullName);
   const [roleTitle, setRoleTitle] = useState(user.roleTitle);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<UserSessionInfo[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     apiRequest<{ sessions: UserSessionInfo[] }>('/api/auth/sessions')
@@ -46,12 +51,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setSessions((prev) => prev.filter((s) => s.id !== sessionId));
   };
 
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoreNotice(null);
+    setRestoreError(null);
+    try {
+      const text = await file.text();
+      const counts = await onRestoreBackup(text);
+      setRestoreNotice(`Imported ${counts.tasks} tasks, ${counts.notes} notes, and ${counts.links} links.`);
+    } catch (err) {
+      setRestoreError(err instanceof Error ? err.message : 'Unable to restore backup file.');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Profile & Settings</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Personalize theme, currency, notifications, active sessions, and data portability.
+          Personalize theme, currency, language, notifications, active sessions, and backup restore.
         </p>
       </div>
 
@@ -111,7 +132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
         <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Appearance & Localization</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Theme</label>
             <select
@@ -135,6 +156,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <option value="GBP">GBP (£)</option>
               <option value="INR">INR (₹)</option>
               <option value="CAD">CAD (CA$)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Language</label>
+            <select
+              value={preferences.language}
+              onChange={(e) => onUpdatePreferences({ language: e.target.value })}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            >
+              <option value="English (US)">English (US)</option>
+              <option value="English (UK)">English (UK)</option>
+              <option value="Español">Español</option>
+              <option value="Français">Français</option>
+              <option value="Deutsch">Deutsch</option>
             </select>
           </div>
           <div>
@@ -208,53 +243,78 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* Data Export & Account Danger Zone */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Data Portability & Account</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Download a complete JSON copy of your workspace or permanently delete your account.
-          </p>
-        </div>
+      {/* Backup, Restore & Account Danger Zone */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Backup, Restore & Account</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Export your complete workspace as JSON, import tasks/notes/links from a backup file, or sign out.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onExportWorkspace}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export JSON</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onLogout}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign out</span>
-          </button>
-
-          {!confirmDelete ? (
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="px-3.5 py-2 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs font-medium inline-flex items-center gap-1.5"
+              onClick={onExportWorkspace}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
             >
-              <Trash2 className="w-4 h-4" />
-              <span>Delete Account</span>
+              <Download className="w-4 h-4" />
+              <span>Export JSON</span>
             </button>
-          ) : (
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleFileImport}
+              className="hidden"
+            />
             <button
               type="button"
-              onClick={onDeleteAccount}
-              className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-medium"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
             >
-              Confirm Permanent Delete
+              <Upload className="w-4 h-4" />
+              <span>Restore JSON</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
+            </button>
+
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="px-3.5 py-2 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete Account</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onDeleteAccount}
+                className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-medium"
+              >
+                Confirm Permanent Delete
+              </button>
+            )}
+          </div>
         </div>
+
+        {restoreNotice && (
+          <div className="text-xs text-emerald-600 dark:text-emerald-400">{restoreNotice}</div>
+        )}
+        {restoreError && (
+          <div className="text-xs text-red-600 dark:text-red-400">{restoreError}</div>
+        )}
       </section>
     </div>
   );

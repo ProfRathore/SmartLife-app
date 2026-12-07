@@ -206,6 +206,18 @@ db.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_smart_links_user ON smart_links(user_id, pinned, clicks);
+
+  CREATE TABLE IF NOT EXISTS savings_goals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    target_cents INTEGER NOT NULL,
+    current_cents INTEGER NOT NULL DEFAULT 0,
+    target_date TEXT,
+    category TEXT NOT NULL DEFAULT 'Savings',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_savings_goals_user ON savings_goals(user_id, created_at);
 `);
 
 export function uid(): string {
@@ -573,4 +585,12 @@ export function seedStarterWorkspace(userId: string): void {
   for (const l of linkSeeds) {
     insertLink.run(uid(), userId, l.title, l.url, l.description, l.category, l.pinned, l.clicks, now);
   }
+
+  // Starter Savings Goals
+  const insertGoal = db.prepare(`
+    INSERT INTO savings_goals (id, user_id, name, target_cents, current_cents, target_date, category, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insertGoal.run(uid(), userId, 'Emergency Fund Reserve', 2500000, 1845000, isoDateOffset(180), 'Safety Net', now);
+  insertGoal.run(uid(), userId, 'Workstation & Mobile Upgrade', 220000, 135000, isoDateOffset(75), 'Equipment', now);
 }

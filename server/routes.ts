@@ -21,6 +21,7 @@ import {
   getUserNotifications,
   getUserPreferences,
   getUserProfile,
+  getUserSavingsGoals,
   getUserTasks,
   getUserTransactions,
   getWorkspaceSnapshot,
@@ -789,6 +790,60 @@ apiRouter.get('/finance/export.csv', requireAuth, (req, res) => {
   res.send(lines.join('\n'));
 });
 
+const savingsGoalSchema = z.object({
+  name: z.string().min(1).max(120),
+  targetCents: z.number().int().positive().max(1000000000),
+  currentCents: z.number().int().min(0).max(1000000000).optional().default(0),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+  category: z.string().min(1).max(60).optional().default('Savings'),
+});
+
+apiRouter.get('/finance/goals', requireAuth, (req, res) => {
+  res.json({ goals: getUserSavingsGoals(req.user!.id) });
+});
+
+apiRouter.post('/finance/goals', requireAuth, (req, res) => {
+  const parsed = savingsGoalSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid savings goal.' });
+    return;
+  }
+  const d = parsed.data;
+  const id = uid();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO savings_goals (id, user_id, name, target_cents, current_cents, target_date, category, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.user!.id, d.name.trim(), d.targetCents, d.currentCents, d.targetDate, d.category.trim(), now);
+  res.status(201).json({ goal: getUserSavingsGoals(req.user!.id).find((g) => g.id === id) });
+});
+
+apiRouter.post('/finance/goals/:id/contribute', requireAuth, (req, res) => {
+  const schema = z.object({ amountCents: z.number().int().positive().max(100000000) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Contribution must be a positive amount.' });
+    return;
+  }
+  const result = db
+    .prepare(`UPDATE savings_goals SET current_cents = current_cents + ? WHERE id = ? AND user_id = ?`)
+    .run(parsed.data.amountCents, req.params.id, req.user!.id);
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'Savings goal not found.' });
+    return;
+  }
+  res.json({ goal: getUserSavingsGoals(req.user!.id).find((g) => g.id === req.params.id) });
+});
+
+apiRouter.delete('/finance/goals/:id', requireAuth, (req, res) => {
+  const result = db.prepare(`DELETE FROM savings_goals WHERE id = ? AND user_id = ?`).run(req.params.id, req.user!.id);
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'Savings goal not found.' });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 // ================= HABITS =================
 
 apiRouter.get('/habits', requireAuth, (req, res) => {
@@ -1072,11 +1127,107 @@ apiRouter.patch('/notifications/read-all', requireAuth, (req, res) => {
   res.json({ notifications: getUserNotifications(req.user!.id) });
 });
 
+apiRouter.patch('/notifications/:id/read', requireAuth, (req, res) => {
+  const result = db.prepare(`UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?`).run(req.params.id, req.user!.id);
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'Notification not found.' });
+    return;
+  }
+  res.json({ notifications: getUserNotifications(req.user!.id) });
+});
+
+apiRouter.delete('/notifications/clear-read', requireAuth, (req, res) => {
+  db.prepare(`DELETE FROM notifications WHERE user_id = ? AND read = 1`).run(req.user!.id);
+  res.json({ notifications: getUserNotifications(req.user!.id) });
+});
+
 apiRouter.get('/export/workspace.json', requireAuth, (req, res) => {
   const snapshot = getWorkspaceSnapshot(req.user!.id);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="smartlife-workspace-export.json"');
   res.send(JSON.stringify(snapshot, null, 2));
+});
+
+const restoreSchema = z.object({
+  tasks: z.array(taskCreateSchema).max(100).optional().default([]),
+  notes: z.array(noteSchema).max(100).optional().default([]),
+  links: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(100),
+        url: z.string().url().max(500),
+        description: z.string().max(240).optional().default(''),
+        category: z.enum(['Work', 'Docs', 'Finance', 'Health', 'Tools', 'Personal']).optional().default('Work'),
+        pinned: z.boolean().optional().default(false),
+      })
+    )
+    .max(100)
+    .optional()
+    .default([]),
+});
+
+apiRouter.post('/workspace/restore', requireAuth, (req, res) => {
+  const parsed = restoreSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid backup JSON structure.' });
+    return;
+  }
+  const now = new Date().toISOString();
+  const userId = req.user!.id;
+  let importedTasks = 0;
+  let importedNotes = 0;
+  let importedLinks = 0;
+
+  db.exec('BEGIN');
+  try {
+    const insertTask = db.prepare(`
+      INSERT INTO tasks (id, user_id, title, description, category, tags_json, priority, status, start_date, due_date, reminder_at, recurrence, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const t of parsed.data.tasks) {
+      insertTask.run(
+        uid(), userId, t.title.trim(), t.description, t.category, JSON.stringify(t.tags),
+        t.priority, t.status, t.startDate, t.dueDate, t.reminderAt, t.recurrence, now, now
+      );
+      importedTasks += 1;
+    }
+
+    const insertNote = db.prepare(`
+      INSERT INTO notes (id, user_id, title, content, folder, tags_json, favorite, archived, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const n of parsed.data.notes) {
+      insertNote.run(
+        uid(), userId, n.title.trim(), n.content, n.folder, JSON.stringify(n.tags),
+        n.favorite ? 1 : 0, n.archived ? 1 : 0, now, now
+      );
+      importedNotes += 1;
+    }
+
+    const insertLink = db.prepare(`
+      INSERT INTO smart_links (id, user_id, title, url, description, category, pinned, clicks, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+    `);
+    for (const l of parsed.data.links) {
+      try {
+        const parsedUrl = new URL(l.url);
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') continue;
+      } catch {
+        continue;
+      }
+      insertLink.run(uid(), userId, l.title.trim(), l.url.trim(), l.description.trim(), l.category, l.pinned ? 1 : 0, now);
+      importedLinks += 1;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  res.status(201).json({
+    imported: { tasks: importedTasks, notes: importedNotes, links: importedLinks },
+    snapshot: getWorkspaceSnapshot(userId),
+  });
 });
 
 // ================= SMART LINKS =================
